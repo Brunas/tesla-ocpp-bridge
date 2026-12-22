@@ -1,0 +1,448 @@
+# English solar charging view for the Home Assistant dashboard.
+# Import this view through Edit view > Edit in YAML.
+# Replace the installation-specific entity placeholders listed in README.md.
+title: Charging
+path: charging
+icon: mdi:ev-station
+type: sections
+max_columns: 3
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Charging
+        icon: mdi:ev-station
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: number.my_tesla_charge_limit
+        variables:
+          name: Charge limit
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: custom:mushroom-template-card
+              entity: number.my_tesla_charge_limit
+              multiline_secondary: true
+              primary: Tesla {{ states('sensor.my_tesla_battery_level') | int(0) }} %
+              secondary: |
+                {%- set s = states('sensor.solar_charging_status') -%}
+                {%- set blocks = state_attr('sensor.solar_charging_status', 'blocks') or [] -%}
+                {%- set t = now().timestamp() -%}
+                {%- set kw = (states('sensor.solar_charging_car_power') | float(0) / 1000) | round(1) -%}
+                {%- set ns = namespace(until='', sum=0, dur=0, times=[], day=now().strftime('%Y%m%d')) -%}
+                {%- for b in blocks -%}
+                  {%- if b[0] <= t < b[1] -%}{%- set ns.until = b[1] | timestamp_custom('%H:%M') -%}{%- endif -%}
+                  {%- set ns.sum = ns.sum + b[2] * (b[1] - b[0]) -%}{%- set ns.dur = ns.dur + (b[1] - b[0]) -%}
+                  {%- set d = b[0] | timestamp_custom('%Y%m%d') -%}
+                  {%- set ns.times = ns.times + [('tomorrow ' if d != ns.day else '') ~ (b[0] | timestamp_custom('%H:%M')) ~ '–' ~ (b[1] | timestamp_custom('%H:%M'))] -%}
+                  {%- set ns.day = d -%}
+                {%- endfor -%}
+                {%- set more = ns.times | count - 2 -%}
+                {%- set plan = ((ns.times[:2] | join(', ')) ~ ((' +' ~ more) if more > 0 else '') ~ ' · ~' ~ ((ns.sum / ns.dur) | round(2)) ~ ' €/kWh') if ns.dur > 0 else '' -%}
+                {%- set plan = (plan[0] | upper ~ plan[1:]) if plan else '' -%}
+                {%- if s == 'off' -%}{{ ('Charging at ' ~ kw ~ ' kW') if states('sensor.solar_charging_car_power') | float(0) > 500 else '' }}
+                {%- elif s == 'unplugged' -%}Unplugged
+                {%- elif s == 'night_charging' -%}{{ kw }} kW at the cheap rate{{ (' until ' ~ ns.until) if ns.until else '' }}
+                {%- elif s == 'solar_charging' -%}{{ kw }} kW from solar
+                {%- elif s == 'starting' -%}Starting charge
+                {%- elif s == 'stopping' -%}Stopping charge
+                {%- elif s == 'waiting_solar' -%}
+                  {%- set soc = states('sensor.battery_soc') | float(0) -%}
+                  {%- set first = states('input_number.solar_charging_battery_min_soc') | float(0) -%}
+                  {%- if soc < first -%}Home battery first: {{ soc | int }} / {{ first | int }} %
+                  {%- else -%}Surplus {{ (states('sensor.solar_charging_available_average') | float(0) / 1000) | round(1) }} / 4.1 kW
+                  {%- endif -%}
+                {%- elif s == 'night_planned' -%}{{ plan }}
+                {%- elif s == 'waiting_prices' -%}Waiting for tomorrow's prices (~14:00)
+                {%- elif s == 'no_cheap_slots' -%}
+                  {%- set cap = states('input_number.solar_charging_night_max_price') | float(0) -%}
+                  {{ ('No slots at or below ' ~ cap ~ ' €/kWh') if cap > 0 else 'Prices are unavailable' }}
+                {%- elif s == 'waiting_sun' -%}Sunrise at {{ as_timestamp(state_attr('sun.sun', 'next_rising')) | timestamp_custom('%H:%M') }}
+                {%- endif -%}
+                {%- if plan and s in ['waiting_solar', 'solar_charging', 'waiting_sun', 'starting'] %}
+                Cheap slots: {{ plan[0] | lower ~ plan[1:] }}{% endif -%}
+              icon: |-
+                {{ {
+                  'off': 'mdi:car-electric', 'unplugged': 'mdi:power-plug-off-outline',
+                  'night_charging': 'mdi:cash-clock', 'solar_charging': 'mdi:solar-power-variant',
+                  'starting': 'mdi:play-circle-outline', 'stopping': 'mdi:stop-circle-outline',
+                  'full': 'mdi:check-circle', 'waiting_solar': 'mdi:weather-partly-cloudy',
+                  'night_planned': 'mdi:calendar-clock', 'no_cheap_slots': 'mdi:cash-remove', 'waiting_prices': 'mdi:timer-sand',
+                  'waiting_sun': 'mdi:weather-sunset-up',
+                }.get(states('sensor.solar_charging_status'), 'mdi:ev-station') }}
+              color: |
+                {{ {
+                  'night_charging': 'blue', 'solar_charging': 'amber', 'starting': 'green',
+                  'full': 'green', 'stopping': 'orange', 'night_planned': 'blue', 'waiting_prices': 'blue',
+                  'no_cheap_slots': 'red', 'waiting_solar': 'amber',
+                }.get(states('sensor.solar_charging_status'), 'grey') }}
+              icon_color: |
+                {{ {
+                  'night_charging': 'blue', 'solar_charging': 'amber', 'starting': 'green',
+                  'full': 'green', 'stopping': 'orange', 'night_planned': 'blue', 'waiting_prices': 'blue',
+                  'no_cheap_slots': 'red', 'waiting_solar': 'amber',
+                }.get(states('sensor.solar_charging_status'), 'grey') }}
+              tap_action:
+                action: more-info
+                entity: sensor.solar_charging_status
+              badge_icon: "{{ 'mdi:power-plug' if is_state('binary_sensor.tesla_wall_connector_vehicle_connected', 'on') else '' }}"
+              badge_color: green
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+      - type: tile
+        entity: input_boolean.solar_charging_enabled
+        name: Solar
+        icon: mdi:solar-power-variant
+        color: amber
+        features_position: inline
+        features:
+          - type: toggle
+        grid_options:
+          columns: full
+        hide_state: true
+      - type: tile
+        entity: input_boolean.solar_charging_night_enabled
+        name: Cheap price charging
+        icon: mdi:cash-clock
+        color: blue
+        features_position: inline
+        features:
+          - type: toggle
+        grid_options:
+          columns: full
+        hide_state: true
+      - type: heading
+        heading: Manual controls
+        icon: mdi:hand-back-right
+        heading_style: subtitle
+      - type: tile
+        entity: switch.my_tesla_charge
+        name: Charge now
+        icon: mdi:ev-plug-type2
+        features_position: inline
+        features:
+          - type: toggle
+        grid_options:
+          columns: full
+        hide_state: true
+      - type: custom:mushroom-template-card
+        entity: binary_sensor.my_tesla_online
+        primary: "{{ 'Asleep' if not is_state('binary_sensor.my_tesla_online', 'on') else 'Awake' }}"
+        secondary: "{% if not is_state('binary_sensor.my_tesla_online', 'on') %}Tap to wake{% else %}{% set t = states.sensor.my_tesla_battery_level.last_reported if states.sensor.my_tesla_battery_level
+          else none %}{{ ('Updated at ' ~ as_local(t).strftime('%H:%M')) if t else '' }}{% endif %}"
+        icon: "{{ 'mdi:sleep' if not is_state('binary_sensor.my_tesla_online', 'on') else 'mdi:car-connected' }}"
+        color: "{{ 'grey' if not is_state('binary_sensor.my_tesla_online', 'on') else 'green' }}"
+        icon_color: "{{ 'grey' if not is_state('binary_sensor.my_tesla_online', 'on') else 'green' }}"
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.my_tesla_wake
+        icon_tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.my_tesla_wake
+        grid_options:
+          columns: full
+      - type: heading
+        heading: Settings
+        icon: mdi:cog
+        heading_style: subtitle
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: input_number.solar_charging_max_amps
+        variables:
+          name: Max current
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.tesla_wall_connector_vehicle_current
+              primary: Max current
+              secondary: |-
+                {% set value = states('sensor.tesla_wall_connector_vehicle_current') | float(none) %}
+                {{ ('Now: ' ~ (value | round(1)) ~ ' A') if value is not none else 'Now: —' }}
+              icon: mdi:current-ac
+              color: blue
+              icon_color: blue
+              tap_action:
+                action: more-info
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: input_number.solar_charging_battery_min_soc
+        variables:
+          name: Home battery
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: tile
+              entity: input_number.solar_charging_battery_min_soc
+              name: Home battery
+              icon: mdi:home-battery
+              hide_state: true
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: input_number.solar_charging_reserve_w
+        variables:
+          name: Home power reserve
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: tile
+              entity: input_number.solar_charging_reserve_w
+              name: Home power reserve
+              icon: mdi:shield-home
+              hide_state: true
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: input_number.solar_charging_car_battery_kwh
+        variables:
+          name: Car battery size
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: tile
+              entity: input_number.solar_charging_car_battery_kwh
+              name: Car battery size
+              icon: mdi:car-battery
+              hide_state: true
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+      - type: custom:button-card
+        template: solar_charging_number
+        entity: input_number.solar_charging_night_max_price
+        variables:
+          name: Max price
+        grid_options:
+          columns: full
+        custom_fields:
+          info:
+            card:
+              type: tile
+              entity: input_number.solar_charging_night_max_price
+              name: Max price
+              icon: mdi:cash-lock
+              hide_state: true
+              card_mod:
+                style: 'ha-card { border: 0; box-shadow: none; background: transparent; }'
+  - type: grid
+    column_span: 2
+    cards:
+      - type: heading
+        heading: Solar power
+        icon: mdi:white-balance-sunny
+      - type: custom:apexcharts-card
+        grid_options:
+          columns: full
+        graph_span: 12h
+        header:
+          show: true
+          show_states: true
+          colorize_states: true
+        yaxis:
+          - min: 0
+            decimals: 1
+            apex_config:
+              title:
+                text: kW
+            id: power
+          - id: battery
+            opposite: true
+            min: 0
+            max: 100
+            decimals: 0
+            apex_config:
+              title:
+                text: '%'
+        all_series_config:
+          stroke_width: 2
+          unit: kW
+          float_precision: 1
+          transform: return x / 1000;
+          group_by:
+            func: avg
+            duration: 5min
+        series:
+          - entity: sensor.solar_charging_pv_power
+            name: Solar
+            type: area
+            opacity: 0.3
+            color: '#f5a524'
+            yaxis_id: power
+          - entity: sensor.solar_charging_car_power
+            name: Car charging
+            type: area
+            opacity: 0.4
+            color: '#3b82f6'
+            yaxis_id: power
+          - entity: sensor.solar_charging_available_average
+            name: Surplus
+            color: '#10b981'
+            stroke_dash: 4
+            yaxis_id: power
+          - entity: sensor.battery_soc
+            name: Home battery
+            yaxis_id: battery
+            unit: '%'
+            float_precision: 0
+            type: line
+            curve: straight
+            stroke_width: 2
+            color: '#a78bfa'
+            transform: 'return x === null ? null : Number(x);'
+            group_by:
+              func: last
+              duration: 5min
+            show:
+              in_header: raw
+              name_in_header: true
+        apex_config:
+          chart:
+            height: 290
+          xaxis:
+            labels:
+              datetimeUTC: false
+        locale: en
+        hours_12: false
+      - type: heading
+        heading: Price and charging windows
+        icon: mdi:cash-clock
+      - type: conditional
+        grid_options:
+          columns: full
+        conditions:
+          - condition: numeric_state
+            entity: sensor.solar_charging_price_plan
+            below: 120
+        card:
+          type: custom:button-card
+          template: solar_charging_price_chart
+          variables:
+            now_name: Now
+            price_locale: en-GB
+          custom_fields:
+            chart:
+              card:
+                type: custom:apexcharts-card
+                graph_span: 25h
+                span:
+                  start: day
+                header:
+                  show: false
+                now:
+                  show: true
+                  label: '[[[ return variables.current_price_label; ]]]'
+                yaxis:
+                  - min: 0
+                    decimals: 2
+                    apex_config:
+                      title:
+                        text: €/kWh
+                series:
+                  - entity: sensor.solar_charging_price_plan
+                    name: Price
+                    curve: stepline
+                    color: '#64748b'
+                    unit: €/kWh
+                    float_precision: 3
+                    data_generator: |
+                      return (entity.attributes.prices || []).map(p => [p[0] * 1000, p[1]]);
+                    extend_to: false
+                  - entity: binary_sensor.solar_charging_night_slot
+                    name: Eligible to charge
+                    type: column
+                    color: '#3b82f6'
+                    unit: €/kWh
+                    float_precision: 3
+                    data_generator: |
+                      return (entity.attributes.slots || []).map(p => [p[0] * 1000, p[1]]);
+                    extend_to: false
+                apex_config:
+                  chart:
+                    height: 290
+                  xaxis:
+                    type: numeric
+                    tickAmount: 5
+                    labels:
+                      formatter: EVAL:function (v) { const d = new Date(v); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+                locale: en
+                hours_12: false
+                update_interval: 30s
+      - type: conditional
+        grid_options:
+          columns: full
+        conditions:
+          - condition: numeric_state
+            entity: sensor.solar_charging_price_plan
+            above: 120
+        card:
+          type: custom:button-card
+          template: solar_charging_price_chart
+          variables:
+            now_name: Now
+            price_locale: en-GB
+          custom_fields:
+            chart:
+              card:
+                type: custom:apexcharts-card
+                graph_span: 49h
+                span:
+                  start: day
+                header:
+                  show: false
+                now:
+                  show: true
+                  label: '[[[ return variables.current_price_label; ]]]'
+                yaxis:
+                  - min: 0
+                    decimals: 2
+                    apex_config:
+                      title:
+                        text: €/kWh
+                series:
+                  - entity: sensor.solar_charging_price_plan
+                    name: Price
+                    curve: stepline
+                    color: '#64748b'
+                    unit: €/kWh
+                    float_precision: 3
+                    data_generator: |
+                      return (entity.attributes.prices || []).map(p => [p[0] * 1000, p[1]]);
+                    extend_to: false
+                  - entity: binary_sensor.solar_charging_night_slot
+                    name: Eligible to charge
+                    type: column
+                    color: '#3b82f6'
+                    unit: €/kWh
+                    float_precision: 3
+                    data_generator: |
+                      return (entity.attributes.slots || []).map(p => [p[0] * 1000, p[1]]);
+                    extend_to: false
+                apex_config:
+                  chart:
+                    height: 290
+                  xaxis:
+                    type: numeric
+                    tickAmount: 7
+                    labels:
+                      formatter: EVAL:function (v) { const d = new Date(v); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+                locale: en
+                hours_12: false
+                update_interval: 30s

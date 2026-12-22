@@ -66,7 +66,7 @@ tesla-ocpp-bridge/
 ├── tools/                      # fake_twc.py, fake_csms.py simulators, smoke_test.sh
 ├── .devcontainer/ .github/ .vscode/
 ├── docker-compose.yml          # TrueNAS / plain Docker
-├── pyproject.toml              # pytest, black + ruff config (dev only)
+├── pyproject.toml              # pytest and Ruff config (dev only)
 ├── requirements-dev.txt
 └── repository.yaml             # makes this repo an HA app repository
 ```
@@ -90,11 +90,11 @@ curl 'localhost:8081/control?plug=0'      # unplug -> StopTransaction
 `.vscode/launch.json` has debug configurations for all three. One of them
 points the bridge at the real CircleLink and a real Wall Connector.
 
-### Tests and lint
+### Tests, formatting and lint
 
 ```sh
 python -m pytest     # unit tests: about 2 s, no network or charger needed
-black .              # format (CI runs black --check)
+ruff format .        # format (CI runs ruff format --check .)
 ruff check .         # lint
 ```
 
@@ -125,7 +125,7 @@ meter values, unplug. Needs only Docker and takes about 10 s.
 `.github/workflows/build.yml` runs on pushes to `main`, PRs, `v*` tags and
 weekly (Monday 04:23 UTC):
 
-1. `black --check`, `ruff check` and pytest on Python 3.12, 3.13 and 3.14;
+1. `ruff format --check .`, `ruff check .` and pytest on Python 3.12, 3.13 and 3.14;
 2. an amd64 image build plus the container smoke test above. On PRs, CI stops
    here;
 3. otherwise, an amd64 image is pushed to
@@ -157,8 +157,8 @@ time.
 - Keep the energy register from ever decreasing, and deliver the outbox
   strictly in order. Many tests guard these two invariants. AGENTS.md
   explains why they matter.
-- Code is formatted with `black .` and must pass `ruff check .` (line length
-  120 for both).
+- Format code with `ruff format .` and lint it with `ruff check .`. Both use
+  the 120-column limit configured in `pyproject.toml`.
 - On Home Assistant the app runs under the AppArmor profile
   `addon/apparmor.txt`. It may only read its code, read and write `/data`,
   and use the network. If your change needs other files, or starts another
@@ -210,8 +210,8 @@ Nobody can push to `main` directly.
 3. Fill in the pull request template: what changed, why, and how you tested
    it. Say whether you tried it on a real Wall Connector or backend, and which
    one. That is valuable, because CI only uses simulators.
-4. CI must pass. It runs black, ruff and the tests on Python 3.12–3.14, and the
-   container smoke test.
+4. CI must pass. It checks formatting and lint with Ruff, runs the unit tests
+   on Python 3.12–3.14, and runs the container smoke test.
 5. A pull request needs **one approving review** before it can be merged. The
    repository owner is asked for a review automatically (`.github/CODEOWNERS`).
    After the merge, GitHub deletes the pull request's branch automatically.

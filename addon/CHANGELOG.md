@@ -6,8 +6,7 @@
 - The documentation explains that chargers other than the Wall Connector Gen 3
   may work too, if they are on the local network and answer the same local API
   (`/api/1/vitals`, `/api/1/lifetime`). Only the Gen 3 has been tested.
-- The code is now formatted with Black (line length 120). This changes how the
-  code looks, not what it does.
+- The code was reformatted with a 120-column line length.
 
 ## 0.1.3
 
