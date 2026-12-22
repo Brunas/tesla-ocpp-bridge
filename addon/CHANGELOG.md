@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- Updated the OCPP library to 2.2.0.
+- Added a separate Home Assistant package for solar and low-price charging,
+  with English and Lithuanian dashboard views in `ha/solar_charging/`.
+- Ruff now handles Python formatting and linting.
+
 ## 0.1.4
 
 - The app has its own icon and logo in Home Assistant.
