@@ -1,0 +1,162 @@
+# Merge this into the dashboard's raw configuration before importing either view.
+# Requires Button Card. The embedded info card also uses Card Mod.
+button_card_templates:
+  solar_charging_number:
+    show_icon: false
+    show_name: false
+    show_state: false
+    tap_action: { action: none }
+    hold_action: { action: none }
+    double_tap_action: { action: none }
+    styles:
+      card:
+        - padding: 0
+        - overflow: hidden
+      grid:
+        - grid-template-areas: '"info editor"'
+        - grid-template-columns: minmax(0, 1fr) 168px
+        - align-items: center
+      custom_fields:
+        info:
+          - min-width: 0
+          - text-align: start
+        editor:
+          - margin-inline-end: 12px
+          - min-width: 0
+    custom_fields:
+      info:
+        card:
+          type: tile
+          entity: '[[[ return entity.entity_id; ]]]'
+          name: '[[[ return variables.name || entity.attributes.friendly_name; ]]]'
+          icon: '[[[ return variables.icon || entity.attributes.icon; ]]]'
+          hide_state: true
+          card_mod:
+            style: |
+              ha-card { border: 0; box-shadow: none; background: transparent; }
+      editor: |
+        [[[
+          const attributes = entity?.attributes || {};
+          const available = entity && entity.state.trim() !== '' &&
+            Number.isFinite(Number(entity.state));
+          const disabled = !available || this._numberBusy;
+          const name = variables.name || attributes.friendly_name || '';
+          const unit = attributes.unit_of_measurement === 'EUR/kWh'
+            ? '€/kWh' : (attributes.unit_of_measurement || '');
+          const step = Number(attributes.step) || 1;
+          const save = async (input) => {
+            if (this._numberBusy || !available) return;
+            if (input.value.trim() === '' || !input.reportValidity()) return;
+            const value = Number(input.value);
+            if (!Number.isFinite(value) || value === Number(entity.state)) return;
+            this._numberBusy = true;
+            this.requestUpdate();
+            try {
+              await hass.callService(entity.entity_id.split('.')[0], 'set_value', {
+                entity_id: entity.entity_id, value,
+              });
+            } catch (error) {
+              input.value = entity.state;
+              this.dispatchEvent(new CustomEvent('hass-notification', {
+                bubbles: true, composed: true,
+                detail: { message: error.message || String(error) },
+              }));
+            } finally {
+              this._numberBusy = false;
+              this.requestUpdate();
+            }
+          };
+          const adjust = (event, direction) => {
+            const input = event.currentTarget.closest('.number-control').querySelector('input');
+            if (direction > 0) input.stepUp(); else input.stepDown();
+            save(input);
+          };
+          const stop = (event) => event.stopPropagation();
+          return html`
+            <style>
+              .number-control { display: flex; align-items: center; gap: 2px;
+                border-radius: 12px; background: var(--secondary-background-color);
+                min-height: 40px; overflow: hidden; }
+              .number-control button { flex: 0 0 30px; height: 40px; border: 0;
+                background: transparent; color: var(--primary-text-color);
+                font: inherit; font-size: 22px; cursor: pointer; }
+              .number-control button:disabled, .number-control input:disabled { opacity: .4; }
+              .number-control .value { flex: 1; min-width: 0; display: flex;
+                align-items: baseline; justify-content: center; gap: 2px; }
+              .number-control input { width: 100%; min-width: 0; padding: 6px 0;
+                border: 0; background: transparent; color: var(--primary-text-color);
+                font: inherit; font-size: 16px; text-align: center; appearance: textfield;
+                -moz-appearance: textfield; }
+              .number-control input::-webkit-inner-spin-button,
+              .number-control input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+              .number-control input:focus-visible { outline: 2px solid var(--primary-color);
+                outline-offset: -2px; border-radius: 6px; }
+              .number-control input:invalid { color: var(--error-color); }
+              .number-control .unit { flex-shrink: 0; font-size: 11px;
+                color: var(--secondary-text-color); }
+            </style>
+            <div class="number-control" @click=${stop} @pointerdown=${stop} @keydown=${stop}>
+              <button type="button" aria-label=${`${name} −`} ?disabled=${disabled}
+                @click=${(event) => adjust(event, -1)}>−</button>
+              <div class="value">
+                <input type="number" inputmode="decimal" enterkeyhint="done" required
+                  aria-label=${name} aria-description=${unit}
+                  min=${attributes.min ?? ''} max=${attributes.max ?? ''} step=${step}
+                  .value=${available ? String(Number(entity.state)) : ''}
+                  ?disabled=${disabled} placeholder="—"
+                  @focus=${(event) => event.currentTarget.select()}
+                  @change=${(event) => save(event.currentTarget)}
+                  @keydown=${(event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+                    if (event.key === 'Escape') {
+                      event.currentTarget.value = available ? entity.state : '';
+                      event.currentTarget.blur();
+                    }
+                  }} />
+                <span class="unit">${unit}</span>
+              </div>
+              <button type="button" aria-label=${`${name} +`} ?disabled=${disabled}
+                @click=${(event) => adjust(event, 1)}>+</button>
+            </div>`;
+        ]]]
+
+  # Keeps the price chart's current-time label in sync with its price data.
+  solar_charging_price_chart:
+    entity: sensor.solar_charging_price_plan
+    show_icon: false
+    show_name: false
+    show_state: false
+    update_timer: 30s
+    tap_action: { action: none }
+    hold_action: { action: none }
+    double_tap_action: { action: none }
+    variables:
+      now_name: Now
+      price_locale: en-GB
+      current_price_label: |
+        [[[
+          const plan = states['sensor.solar_charging_price_plan'];
+          const seconds = (Number(plan?.attributes.slot_minutes) || 15) * 60;
+          const time = Date.now() / 1000;
+          const slot = (plan?.attributes.prices || []).find(p => p[0] <= time && time < p[0] + seconds);
+          if (!slot || slot[1] == null || !Number.isFinite(Number(slot[1]))) {
+            return `${variables.now_name} · —`;
+          }
+          const price = Number(slot[1]).toLocaleString(variables.price_locale, {
+            minimumFractionDigits: 3, maximumFractionDigits: 3,
+          });
+          return `${variables.now_name} · ${price} €/kWh`;
+        ]]]
+    styles:
+      card:
+        - padding: 0
+        - border: 0
+        - box-shadow: none
+        - background: transparent
+        - overflow: visible
+      grid:
+        - grid-template-areas: '"chart"'
+        - grid-template-columns: minmax(0, 1fr)
+      custom_fields:
+        chart:
+          - min-width: 0

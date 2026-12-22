@@ -9,9 +9,9 @@
 [![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
 [![Project Maintenance][maintenance-shield]][maintainer]
-[![Code style: black][black-shield]][black]
-[![Linting: Ruff][ruff-shield]][ruff]
-[![Buy Me A Coffee][coffee-shield]][coffee]
+[![Formatting and linting with Ruff][ruff-shield]][ruff]
+
+<a href="https://buymeacoffee.com/pdfdc52z8h"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" width="20%"></a>
 
 [![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBrunas%2Ftesla-ocpp-bridge)
 
@@ -151,24 +151,21 @@ weakest option, so prefer HA or TrueNAS.
 ## Contributing
 
 Development setup, simulators, tests, CI and releases are described in
-[CONTRIBUTING.md](CONTRIBUTING.md). Pull requests need passing CI and one
+[CONTRIBUTING.md](CONTRIBUTING.md). Run `ruff format .` to format Python
+code and `ruff check .` to lint it. Pull requests need passing CI and one
 approving review.
 
 ## License
 
 [MIT](LICENSE). Not affiliated with Tesla or CircleLink.
 
-[version-shield]: https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FBrunas%2Ftesla-ocpp-bridge%2Fmain%2Faddon%2Fconfig.yaml&query=%24.version&label=app%20version
-[ci-shield]: https://github.com/Brunas/tesla-ocpp-bridge/actions/workflows/build.yml/badge.svg?branch=main
+[version-shield]: https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FBrunas%2Ftesla-ocpp-bridge%2Fmain%2Faddon%2Fconfig.yaml&query=%24.version&label=app%20version&style=flat-square
+[ci-shield]: https://img.shields.io/github/actions/workflow/status/Brunas/tesla-ocpp-bridge/build.yml?branch=main&style=flat-square
 [ci]: https://github.com/Brunas/tesla-ocpp-bridge/actions/workflows/build.yml
-[commits-shield]: https://img.shields.io/github/commit-activity/y/Brunas/tesla-ocpp-bridge.svg
+[commits-shield]: https://img.shields.io/github/commit-activity/y/Brunas/tesla-ocpp-bridge.svg?style=flat-square
 [commits]: https://github.com/Brunas/tesla-ocpp-bridge/commits/main
-[license-shield]: https://img.shields.io/github/license/Brunas/tesla-ocpp-bridge.svg
-[maintenance-shield]: https://img.shields.io/badge/maintainer-Brunas-blue.svg
+[license-shield]: https://img.shields.io/github/license/Brunas/tesla-ocpp-bridge.svg?style=flat-square
+[maintenance-shield]: https://img.shields.io/badge/maintainer-Brunas%20%40Brunas-blue.svg?style=flat-square
 [maintainer]: https://github.com/Brunas
-[black-shield]: https://img.shields.io/badge/code%20style-black-000000.svg
-[black]: https://github.com/psf/black
-[ruff-shield]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json
+[ruff-shield]: https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fastral-sh%2Fruff%2Fmain%2Fassets%2Fbadge%2Fv2.json&style=flat-square
 [ruff]: https://github.com/astral-sh/ruff
-[coffee-shield]: https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black
-[coffee]: https://buymeacoffee.com/pdfdc52z8h

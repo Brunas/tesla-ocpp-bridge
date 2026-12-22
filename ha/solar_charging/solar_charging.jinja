@@ -1,0 +1,26 @@
+{# /config/custom_templates/solar_charging.jinja
+   Used by packages/solar_charging.yaml. #}
+
+{# Every remaining published slot at or below the maximum price, as JSON:
+   [[slot start (unix s), EUR/kWh, 0], ...], in time order.
+   Charge immediately in an eligible current slot, regardless of cheaper
+   prices later or the old ready-by setting. 0 maximum price = no limit.
+   Unknown prices or price limit never enable charging. No slots are
+   returned once the car reaches its charge limit.
+
+   Keep the third item (always 0 = published) for existing template sensors
+   that consume this macro. Estimated prices are no longer used. #}
+{% macro cheap_slots() %}
+  {%- set plan = state_attr('sensor.solar_charging_price_plan', 'prices') or [] -%}
+  {%- set slot_s = ((state_attr('sensor.solar_charging_price_plan', 'slot_minutes') or 15) * 60) | int -%}
+  {%- set hours = states('sensor.solar_charging_hours_needed') | float(0) -%}
+  {%- set t = now().timestamp() -%}
+  {%- set cap = states('input_number.solar_charging_night_max_price') | float(none) -%}
+  {%- set ns = namespace(c=[]) -%}
+  {%- if cap is not none and hours > 0 -%}
+    {%- for p in plan if p[0] + slot_s > t and (cap <= 0 or p[1] <= cap) -%}
+      {%- set ns.c = ns.c + [[p[0], p[1], 0]] -%}
+    {%- endfor -%}
+  {%- endif -%}
+  {{- ns.c | sort(attribute='0') | to_json -}}
+{% endmacro %}
